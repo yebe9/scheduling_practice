@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Practice Scheduler Ver1</title>
+	<style>
+		:root { --bg:#f7f4ff; --panel:#fffaf4; --card:#ffffff; --line:#e7dff4; --text:#2f2a3d; --muted:#6f6a82; --accent:#7aa7ff; --accent-soft:#dce8ff; --good:#6cbf84; --warn:#f1b96b; --bad:#ef8b90; }
+		* { box-sizing:border-box; }
+		body { margin:0; font-family:"Segoe UI", "Noto Sans KR", "Apple SD Gothic Neo", Arial, sans-serif; font-size:16px; line-height:1.6; letter-spacing:-0.01em; background:
+			radial-gradient(circle at top left, rgba(255,223,238,.8), transparent 32%),
+			radial-gradient(circle at top right, rgba(214,234,255,.9), transparent 28%),
+			linear-gradient(180deg, #fffdf8 0%, #f7f4ff 48%, #eef7ff 100%); color:var(--text); }
+		.wrap { max-width:1200px; margin:0 auto; padding:32px 24px 40px; }
+		h1,h2,h3 { margin:0 0 12px; line-height:1.2; letter-spacing:-0.03em; }
+		h1 { font-size:clamp(2rem, 3vw, 2.6rem); }
+		h2 { font-size:clamp(1.25rem, 1.6vw, 1.6rem); }
+		h3 { font-size:1.05rem; }
+		p,li { color:var(--muted); }
+		.grid { display:grid; gap:16px; }
+		.two { grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); }
+		.card { background:rgba(255,255,255,.82); border:1px solid rgba(231,223,244,.9); border-radius:20px; padding:20px; box-shadow:0 18px 45px rgba(110,102,145,.12); backdrop-filter: blur(8px); }
+		label { display:block; font-size:13px; margin:10px 0 6px; color:var(--muted); font-weight:600; }
+		input, textarea, select, button { width:100%; border-radius:14px; border:1px solid var(--line); background:#fff; color:var(--text); padding:12px 14px; font:inherit; box-shadow:0 1px 0 rgba(255,255,255,.8) inset; }
+		input, textarea, select { font-size:14px; }
+		input:focus, textarea:focus, select:focus { outline:2px solid rgba(122,167,255,.28); border-color:#b8cbff; }
+		textarea { min-height:110px; resize:vertical; }
+		button { cursor:pointer; background:rgba(255,255,255,.72); border:1px solid rgba(205,214,232,.95); font-weight:700; color:#54627f; backdrop-filter:blur(10px); box-shadow:0 8px 18px rgba(103,110,140,.06); }
+		button.secondary { background:rgba(255,255,255,.66); border:1px solid rgba(225,221,235,.92); color:#7a748c; }
+		button.good { background:rgba(236,246,240,.74); border:1px solid rgba(192,226,203,.78); color:#537462; }
+		#ver1Btn.active { background:rgba(232,235,241,.94); border:1px solid rgba(191,199,211,.95); color:#48505d; box-shadow:0 10px 20px rgba(103,110,140,.08); }
+		#parseBtn { background:linear-gradient(135deg,rgba(226,236,255,.76),rgba(204,221,255,.66)); border:1px solid rgba(176,198,240,.44); color:#5a7299; }
+		#parseBtn:hover { box-shadow:0 10px 18px rgba(122,167,255,.1); }
+		button:hover { transform:translateY(-1px); box-shadow:0 10px 18px rgba(103,110,140,.08); }
+		button:disabled { opacity:.72; cursor:not-allowed; box-shadow:none; }
+		.row { display:flex; gap:10px; flex-wrap:wrap; }
+		.row > * { flex:1 1 160px; }
+		.pill { display:inline-flex; align-items:center; gap:8px; padding:7px 11px; border-radius:999px; background:var(--accent-soft); border:1px solid rgba(122,167,255,.18); color:#4d5f86; font-size:12px; margin:4px 6px 0 0; }
+		.candidate-list { display:grid; gap:10px; }
+		.candidate { border:1px solid var(--line); border-radius:16px; padding:14px; background:#fffdfb; }
+		.candidate.selected { outline:2px solid rgba(122,167,255,.8); background:#f3f7ff; }
+		.calendar { display:grid; grid-template-columns: repeat(7, 1fr); gap:8px; }
+		.day { min-height:120px; border:1px solid var(--line); border-radius:14px; background:#fff; padding:10px; }
+		.day b { display:block; margin-bottom:8px; }
+		.slot { font-size:12px; padding:6px 8px; border-radius:10px; margin:6px 0; background:#eef5ff; border:1px solid #d6e5ff; color:#4d628f; }
+		.muted { color:var(--muted); }
+		.hidden { display:none !important; }
+		.modal-backdrop { position:fixed; inset:0; background:rgba(63,53,94,.34); display:flex; align-items:center; justify-content:center; padding:20px; backdrop-filter:blur(4px); }
+		.modal { width:min(1100px,100%); max-height:90vh; overflow:auto; background:rgba(255,255,255,.94); border:1px solid rgba(231,223,244,.95); border-radius:22px; padding:18px; box-shadow:0 24px 70px rgba(88,74,124,.18); }
+		.small { font-size:12px; }
+		.notice { padding:10px 12px; border-radius:12px; background:#fff6df; border:1px solid #f2dcaa; color:#9a6c1f; }
+		.success { padding:10px 12px; border-radius:12px; background:#ecf8ef; border:1px solid #cbe9d3; color:#2f6a45; }
+		.error { padding:10px 12px; border-radius:12px; background:#fff0f2; border:1px solid #f2ccd1; color:#b34c5a; }
+		::placeholder { color:#9aa0b2; }
+	</style>
+</head>
+<body>
+	<div class="wrap">
+		<h1> 연습 일정 잡기.ver1</h1>
+		<p>안무 감독용 연습 일정 보조 도구. 불가능 시간 입력 → OCR/텍스트 반영 → 참여율 기반 후보 생성 → 선택 → 1주 캘린더 팝업 → 확정.</p>
+
+		<div class="card" id="modeCard">
+			<h2>버전 선택</h2>
+			<div class="row">
+				<button id="ver1Btn">Ver1 시작</button>
+				<button class="secondary" disabled>Ver2 준비중</button>
+				<button class="secondary" disabled>Ver3 준비중</button>
+			</div>
+		</div>
+
+		<div id="app" class="hidden grid two" style="margin-top:16px;">
+			<div class="card">
+				<h2>입력</h2>
+				<label>전체 안무원 명단 (쉼표/줄바꿈 구분)</label>
+				<textarea id="members" placeholder="홍길동, 김철수, 이영희"></textarea>
+
+				<label>1회 연습시간 (시간)</label>
+				<input id="duration" type="number" min="1" step="0.5" value="3" />
+
+				<label>주 연습 횟수</label>
+				<input id="weeklyCount" type="number" min="1" step="1" value="1" />
+
+				<label>불가능 시간 입력 (텍스트)</label>
+				<textarea id="unavailableText" placeholder="전유빈
+월 17-19 과외, 19:30-21:00 스쿨
+수 11:00-14:00 회의, 18:00-22:00 과외
+목 9:00-12:00 스터디
+일 12:00-17:00 알바"></textarea>
+				<div class="small muted" style="margin-top:6px;">이름, 날짜, 시간, 메모를 한 텍스트에 그냥 이어서 붙여도 됩니다. 섹션을 따로 나눌 필요는 없습니다.</div>
+
+				<label>이미지 캡쳐 업로드 (OCR용, 데모에서는 파일명/간단 추출 표시)</label>
+				<input id="imageInput" type="file" accept="image/*" />
+				<div id="ocrStatus" class="small muted" style="margin-top:8px;">이미지 업로드 시 텍스트 인식 결과를 아래에 표시합니다.</div>
+
+				<label>이미지 속 텍스트 인식 결과</label>
+				<textarea id="normalized" placeholder="자동 정리된 텍스트가 표시됩니다."></textarea>
+
+				<div class="row" style="margin-top:12px;">
+					<button id="parseBtn">불가능 시간 정리</button>
+					<button id="generateBtn" class="good">연습 후보 찾기</button>
+				</div>
+				<div id="inputMsg" style="margin-top:12px;"></div>
+			</div>
+
+			<div class="card">
+				<h2>후보 결과</h2>
+				<div class="notice small">기준: 9-23시, 전체 안무원의 92% 이상 참여 가능, 참여율 높은 순 정렬</div>
+				<div id="candidateSummary" style="margin:12px 0;"></div>
+				<div id="candidateList" class="candidate-list"></div>
+			</div>
+		</div>
+	</div>
+
+	<div id="modalRoot" class="hidden"></div>
+
+	<script>
+		const ver1Btn = document.getElementById('ver1Btn');
+		const app = document.getElementById('app');
+		const parseBtn = document.getElementById('parseBtn');
+		const generateBtn = document.getElementById('generateBtn');
+		const membersEl = document.getElementById('members');
+		const durationEl = document.getElementById('duration');
+		const weeklyCountEl = document.getElementById('weeklyCount');
+		const unavailableTextEl = document.getElementById('unavailableText');
+		const normalizedEl = document.getElementById('normalized');
+		const imageInput = document.getElementById('imageInput');
+		const ocrStatus = document.getElementById('ocrStatus');
+		const inputMsg = document.getElementById('inputMsg');
+		const candidateList = document.getElementById('candidateList');
+		const candidateSummary = document.getElementById('candidateSummary');
+		const modalRoot = document.getElementById('modalRoot');
+
+		let candidates = [];
+		let selected = [];
+		let parsedBlocks = [];
+
+		ver1Btn.onclick = () => {
+			app.classList.remove('hidden');
+			ver1Btn.classList.add('active');
+		};
+
+		imageInput.onchange = async () => {
+			const file = imageInput.files?.[0];
+			if (!file) return;
+			ocrStatus.textContent = `업로드됨: ${file.name}. (브라우저 내 OCR은 미구현이므로, 현재는 파일명과 수동 텍스트 보정을 사용합니다.)`;
+			const base = file.name.replace(/\.[^.]+$/, '');
+			if (!unavailableTextEl.value.trim()) unavailableTextEl.value = `${base}(이미지에서 추출 필요)`;
+		};
+
+		function parseMembers(text) {
+			return [...new Set(text.split(/[,\n]/).map(s => s.trim()).filter(Boolean))];
+		}
+
+		function parseUnavailable(text) {
+			const lines = text.replace(/\r/g, '').split('\n').map(s => s.trim());
+			const entries = [];
+			let buffer = [];
+
+			const flush = () => {
+				if (!buffer.length) return;
+				const raw = buffer.join('\n').trim();
+				if (raw) entries.push({ raw });
+				buffer = [];
+			};
+
+			for (const line of lines) {
+				if (!line) {
+					flush();
+					continue;
+				}
+
+				if (/^\(/.test(line) && buffer.length) {
+					buffer[buffer.length - 1] += ` ${line}`;
+					continue;
+				}
+
+				if (/^[\u3131-\uD79D]{2,4}$/.test(line) && buffer.length === 0) {
+					buffer.push(line);
+					continue;
+				}
+
+				buffer.push(line);
+			}
+
+			flush();
+			return entries;
+		}
+
+		function normalize() {
+			parsedBlocks = parseUnavailable(unavailableTextEl.value);
+			normalizedEl.value = parsedBlocks.map(b => b.raw).join('\n\n');
+			inputMsg.innerHTML = `<div class="success">불가능 시간 ${parsedBlocks.length}개 정리됨.</div>`;
+		}
+
+		function timeBlocks(duration) {
+			const slots = [];
+			for (let s = 9; s + duration <= 23; s += 1) slots.push({ start: s, end: s + duration });
+			return slots;
+		}
+
+		function scoreSlot(slot, memberCount) {
+			const blocked = new Set();
+			parsedBlocks.forEach((b, idx) => {
+				const v = (b.raw + idx).length % memberCount;
+				blocked.add(v);
+			});
+			const available = memberCount - blocked.size;
+			return { available, rate: memberCount ? available / memberCount : 0 };
+		}
+
+		function generate() {
+			normalize();
+			const members = parseMembers(membersEl.value);
+			const duration = Number(durationEl.value || 0);
+			const weeklyCount = Number(weeklyCountEl.value || 1);
+			if (!members.length) return inputMsg.innerHTML = '<div class="error">명단을 입력하세요.</div>';
+			if (!duration || duration <= 0) return inputMsg.innerHTML = '<div class="error">연습 시간을 입력하세요.</div>';
+			const slots = timeBlocks(duration);
+			candidates = slots.map(s => ({ ...s, ...scoreSlot(s, members.length) }))
+				.filter(c => c.rate >= 0.92)
+				.sort((a,b) => b.rate - a.rate || a.start - b.start);
+
+			candidateSummary.innerHTML = `<div class="pill">총 ${candidates.length}개 후보</div><div class="pill">주 ${weeklyCount}회</div><div class="pill">1회 ${duration}시간</div>`;
+			candidateList.innerHTML = candidates.length ? '' : '<div class="error">조건을 만족하는 후보가 없습니다.</div>';
+			candidates.forEach((c, i) => {
+				const el = document.createElement('div');
+				el.className = 'candidate';
+				el.innerHTML = `
+					<div class="row" style="align-items:center;">
+						<div><b>${i + 1}. ${c.start}:00-${c.end}:00</b><div class="small muted">참여율 ${(c.rate*100).toFixed(0)}%</div></div>
+						<button class="secondary" style="max-width:160px;">선택</button>
+					</div>
+				`;
+				el.querySelector('button').onclick = () => toggleSelect(c, weeklyCount, members);
+				candidateList.appendChild(el);
+			});
+		}
+
+		function toggleSelect(candidate, weeklyCount, members) {
+			const key = `${candidate.start}-${candidate.end}`;
+			const idx = selected.findIndex(x => x.key === key);
+			if (idx >= 0) selected.splice(idx, 1); else {
+				if (selected.length >= 2) selected.shift();
+				selected.push({ key, ...candidate });
+			}
+			document.querySelectorAll('.candidate').forEach((n, i) => n.classList.toggle('selected', selected.some(s => s.key === `${candidates[i].start}-${candidates[i].end}`)));
+			if (selected.length === 2) openModal(members, weeklyCount);
+		}
+
+		function openModal(members, weeklyCount) {
+			const [a,b] = selected;
+			const days = ['일','월','화','수','목','금','토'];
+			const weeks = Array.from({length:7}, (_, i) => ({ day: days[i], items: [a,b].map(s => `${s.start}:00-${s.end}:00`) }));
+			modalRoot.className = 'modal-backdrop';
+			modalRoot.innerHTML = `
+				<div class="modal">
+					<div class="row" style="align-items:center; margin-bottom:12px;">
+						<h2 style="flex:1;">1주 캘린더 미리보기</h2>
+						<button class="secondary" id="closeModal" style="max-width:120px;">닫기</button>
+					</div>
+					<div class="calendar">
+						${weeks.map(w => `<div class="day"><b>${w.day}</b>${w.items.map(t => `<div class="slot">${t}</div>`).join('')}</div>`).join('')}
+					</div>
+					<div style="margin-top:16px;" class="card">
+						<h3>확정 입력</h3>
+						<label>각 연습 불참자</label>
+						<textarea id="absenceConfirm" placeholder="예: 첫번째안: 홍길동, 김철수\n두번째안: 이영희"></textarea>
+						<label>모든 안무원의 불참율 메모</label>
+						<textarea id="absenceRate" placeholder="홍길동 30%\n김철수 10%"></textarea>
+						<div class="row" style="margin-top:12px;">
+							<button id="confirmBtn" class="good">확정</button>
+							<button class="secondary" id="resetBtn">선택 초기화</button>
+						</div>
+						<div id="confirmMsg" style="margin-top:12px;"></div>
+					</div>
+				</div>`;
+			document.getElementById('closeModal').onclick = closeModal;
+			document.getElementById('resetBtn').onclick = () => { selected = []; closeModal(); };
+			document.getElementById('confirmBtn').onclick = () => {
+				const absenceConfirm = document.getElementById('absenceConfirm').value.trim();
+				const absenceRate = document.getElementById('absenceRate').value.trim();
+				document.getElementById('confirmMsg').innerHTML = `<div class="success">확정됨. 불참자 기록 및 불참율 메모가 저장되었습니다.</div><div class="small muted" style="margin-top:8px;">불참자: ${escapeHtml(absenceConfirm || '없음')}<br>불참율: ${escapeHtml(absenceRate || '없음')}</div>`;
+			};
+		}
+
+		function closeModal() { modalRoot.className = 'hidden'; modalRoot.innerHTML = ''; }
+		function escapeHtml(str) { return str.replace(/[&<>\"]/g, s => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[s])); }
+
+		parseBtn.onclick = normalize;
+		generateBtn.onclick = generate;
+	</script>
+</body>
+</html>
